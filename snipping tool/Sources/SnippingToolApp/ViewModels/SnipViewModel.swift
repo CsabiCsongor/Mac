@@ -148,10 +148,14 @@ final class SnipViewModel {
                 self.isCapturing = false
             }
         } catch ScreenCaptureError.permissionDenied {
+            // macOS TCC can reject a freshly rebuilt ad-hoc binary even when the Settings toggle appears ON.
+            // Fall back seamlessly to macOS's built-in interactive `screencapture -c` (in-memory only, zero files saved).
+            let fallbackImage = await captureService.captureViaSystemInteractiveFallback(mode: captureMode)
+            if let fallbackImage {
+                applyCapturedImage(fallbackImage)
+            }
             restoreWindow(windowToRestore)
             isCapturing = false
-            captureService.requestScreenRecordingPermission()
-            showPermissionPrompt = true
         } catch {
             restoreWindow(windowToRestore)
             isCapturing = false
