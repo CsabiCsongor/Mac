@@ -124,6 +124,18 @@ final class SnipViewModel {
         windowToRestore?.orderOut(nil)
         try? await Task.sleep(for: .milliseconds(170))
 
+        // Only call ScreenCaptureKit when macOS already reports permission granted;
+        // otherwise skip straight to Apple's in-memory `screencapture -c` so macOS never pops up a blocking Settings dialog.
+        if !captureService.hasScreenRecordingPermission {
+            let fallbackImage = await captureService.captureViaSystemInteractiveFallback(mode: captureMode)
+            if let fallbackImage {
+                applyCapturedImage(fallbackImage)
+            }
+            restoreWindow(windowToRestore)
+            isCapturing = false
+            return
+        }
+
         do {
             let (frames, windows) = try await captureService.captureAllDisplaysInMemory()
 

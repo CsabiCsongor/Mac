@@ -79,6 +79,7 @@ if [[ "$INSTALL_TO_APPS" == true ]]; then
     echo "Installing to $DEST..."
     rm -rf "$DEST"
     cp -R "$APP_BUNDLE" "$DEST"
+    rm -rf "$APP_BUNDLE"
     touch "$DEST"
     /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$DEST" >/dev/null 2>&1 || true
     echo "Installed! '$APP_NAME' is now available in Applications and Spotlight."
