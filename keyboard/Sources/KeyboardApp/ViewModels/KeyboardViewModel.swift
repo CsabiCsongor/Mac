@@ -36,7 +36,7 @@ final class KeyboardViewModel {
     var excludedApps: [ExcludedApp] = []
 
     // UI navigation & filtering
-    var selection: SidebarDestination = .allMappings
+    var selection: SidebarDestination = .visualKeyboard
     var searchText: String = ""
     var editingRule: KeyMappingRule? = nil
     var isPresentingRuleEditor: Bool = false
@@ -239,6 +239,39 @@ final class KeyboardViewModel {
         rules.removeAll { $0.id == rule.id }
         syncAndSave()
         showToast("Deleted \"\(rule.name)\"")
+    }
+
+    /// Creates a bidirectional hardware key swap directly from the Visual Keyboard.
+    func swapKeysDirectly(firstKeyCode: UInt16, secondKeyCode: UInt16) {
+        guard firstKeyCode != secondKeyCode else { return }
+
+        // If an identical swap already exists, just enable it
+        if let idx = rules.firstIndex(where: { rule in
+            guard case let .remapKey(targetKC, _, true) = rule.action else { return false }
+            return (rule.trigger.keyCode == firstKeyCode && targetKC == secondKeyCode)
+                || (rule.trigger.keyCode == secondKeyCode && targetKC == firstKeyCode)
+        }) {
+            rules[idx].isEnabled = true
+            syncAndSave()
+            showToast("Enabled \"\(rules[idx].name)\"")
+            return
+        }
+
+        let labelA = layoutSnapshot.displayLabel(for: firstKeyCode)
+        let labelB = layoutSnapshot.displayLabel(for: secondKeyCode)
+        let charA = layoutSnapshot.lowercaseCharacter(for: firstKeyCode)
+        let charB = layoutSnapshot.lowercaseCharacter(for: secondKeyCode)
+
+        let rule = KeyMappingRule(
+            name: "Swap \(labelA) ⇄ \(labelB)",
+            isEnabled: true,
+            trigger: KeyStroke(keyCode: firstKeyCode, character: charA, modifiers: .none, matchMode: .physicalKey),
+            action: .remapKey(targetKeyCode: secondKeyCode, targetCharacter: charB, bidirectional: true),
+            groupTag: "Key Swaps"
+        )
+        rules.insert(rule, at: 0)
+        syncAndSave()
+        showToast("Swapped \(labelA) ⇄ \(labelB)")
     }
 
     func applyPresetPack(_ pack: PresetPack) {

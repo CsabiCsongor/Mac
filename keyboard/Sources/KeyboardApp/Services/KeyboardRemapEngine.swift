@@ -465,8 +465,18 @@ final class KeyboardRemapEngine: @unchecked Sendable {
                 continue
             }
 
-            // Score specificity: exact left/right side beats "any", more modifiers beats fewer.
+            // Score specificity:
+            // - Active output rules (.typeText, .sendShortcut) always override .block rules on the same combo
+            // - Exact left/right side beats "any", more modifiers beats fewer
             var score = 0
+            switch rule.action {
+            case .typeText, .sendShortcut:
+                score += 100
+            case .block:
+                score += 0
+            case .remapKey:
+                break
+            }
             for side in [rule.trigger.modifiers.control, rule.trigger.modifiers.option, rule.trigger.modifiers.shift, rule.trigger.modifiers.command] {
                 if let side {
                     score += (side == .any) ? 2 : 3

@@ -16,15 +16,19 @@ struct KeyRecorderView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text(title)
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.secondary)
-                Spacer()
-                if isListening {
-                    Text("Press a key\(allowModifiers ? " or combo" : "")… (Esc to cancel)")
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(Color.accentColor)
+            if !title.isEmpty || isListening {
+                HStack {
+                    if !title.isEmpty {
+                        Text(title)
+                            .font(.system(size: 11.5, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    if isListening {
+                        Text("Press a key\(allowModifiers ? " or combo" : "")… (Esc to cancel)")
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(Color.accentColor)
+                    }
                 }
             }
 

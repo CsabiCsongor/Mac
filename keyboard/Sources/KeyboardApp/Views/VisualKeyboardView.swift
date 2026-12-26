@@ -3,28 +3,101 @@ import SwiftUI
 struct VisualKeyboardView: View {
     @Bindable var viewModel: KeyboardViewModel
     @ViewState private var selectedKeyCode: UInt16? = KeyCatalog.v
+    @ViewState private var isSwapMode: Bool = false
+    @ViewState private var swapFirstKeyCode: UInt16? = nil
 
     var body: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: 12) {
             // Header
-            HStack {
+            HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Visual Keyboard")
                         .font(.system(size: 18, weight: .bold))
-                    Text("Live layout: \(viewModel.layoutSnapshot.localizedName) — click any key to inspect or create a mapping, or press keys to see them light up.")
+                    Text(headerSubtitle)
                         .font(.system(size: 12))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(isSwapMode ? .purple : .secondary)
                 }
+
                 Spacer()
-                HStack(spacing: 12) {
-                    legendDot(color: .blue, label: "Mapped")
-                    legendDot(color: .green, label: "Pressed")
-                    legendDot(color: .accentColor, label: "Selected")
+
+                // Direct Swap Two Keys Mode toggle
+                Button {
+                    withAnimation(.snappy(duration: 0.2)) {
+                        if isSwapMode {
+                            exitSwapMode()
+                        } else {
+                            isSwapMode = true
+                            swapFirstKeyCode = nil
+                        }
+                    }
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: isSwapMode ? "xmark" : "arrow.left.arrow.right")
+                            .font(.system(size: 11.5, weight: .bold))
+                        Text(isSwapMode ? "Cancel Swap" : "Swap Two Keys")
+                            .font(.system(size: 12, weight: .semibold))
+                    }
+                    .foregroundStyle(isSwapMode ? .white : .purple)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 7)
+                    .background {
+                        Capsule()
+                            .fill(isSwapMode ? Color.purple : Color.purple.opacity(0.14))
+                            .overlay {
+                                Capsule().strokeBorder(Color.purple.opacity(0.35), lineWidth: 0.75)
+                            }
+                    }
                 }
+                .buttonStyle(.plain)
+
+                // Add Mapping button
+                Button {
+                    viewModel.openNewRuleSheet()
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: "plus")
+                            .font(.system(size: 11.5, weight: .bold))
+                        Text("Add Mapping")
+                            .font(.system(size: 12, weight: .semibold))
+                    }
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 7)
+                    .background(Capsule().fill(Color.accentColor))
+                }
+                .buttonStyle(.plain)
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
             .liquidGlass(in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+
+            // Swap Mode Helper Banner
+            if isSwapMode {
+                HStack(spacing: 10) {
+                    Image(systemName: "arrow.left.arrow.right.circle.fill")
+                        .font(.system(size: 16))
+                        .foregroundStyle(.purple)
+
+                    if let first = swapFirstKeyCode {
+                        let firstLabel = viewModel.layoutSnapshot.displayLabel(for: first)
+                        Text("Selected ")
+                            .font(.system(size: 12.5))
+                        + Text(firstLabel)
+                            .font(.system(size: 12.5, weight: .bold))
+                            .foregroundStyle(.purple)
+                        + Text(" — now click the second key on the keyboard to swap with it.")
+                            .font(.system(size: 12.5))
+                    } else {
+                        Text("Click the first key on the keyboard below, then click the second key to swap them (e.g. Y ⇄ Z).")
+                            .font(.system(size: 12.5))
+                    }
+                    Spacer()
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 9)
+                .liquidGlass(in: RoundedRectangle(cornerRadius: 13, style: .continuous), tint: .purple)
+                .transition(.move(edge: .top).combined(with: .opacity))
+            }
 
             // Interactive Keyboard Deck
             GeometryReader { geo in
@@ -57,6 +130,44 @@ struct VisualKeyboardView: View {
         }
         .onDisappear {
             viewModel.setLiveObservation(false)
+            exitSwapMode()
+        }
+    }
+
+    private var headerSubtitle: String {
+        if isSwapMode {
+            if let first = swapFirstKeyCode {
+                return "Pick a second key to swap with \(viewModel.layoutSnapshot.displayLabel(for: first))"
+            }
+            return "Swap Mode: click any two keys to swap them instantly"
+        }
+        return "Live layout: \(viewModel.layoutSnapshot.localizedName) — click any key to inspect, map, or swap."
+    }
+
+    private func exitSwapMode() {
+        isSwapMode = false
+        swapFirstKeyCode = nil
+    }
+
+    private func handleKeyClick(_ key: VisualKeyDef) {
+        if isSwapMode {
+            guard !key.isModifier else { return }
+            if let first = swapFirstKeyCode {
+                if first == key.keyCode {
+                    swapFirstKeyCode = nil
+                } else {
+                    viewModel.swapKeysDirectly(firstKeyCode: first, secondKeyCode: key.keyCode)
+                    selectedKeyCode = key.keyCode
+                    withAnimation(.snappy(duration: 0.2)) {
+                        exitSwapMode()
+                    }
+                }
+            } else {
+                swapFirstKeyCode = key.keyCode
+                selectedKeyCode = key.keyCode
+            }
+        } else {
+            selectedKeyCode = key.keyCode
         }
     }
 
@@ -64,14 +175,15 @@ struct VisualKeyboardView: View {
         let label = key.fixedLabel ?? viewModel.layoutSnapshot.displayLabel(for: key.keyCode)
         let shifted = key.fixedLabel == nil ? viewModel.layoutSnapshot.shiftedLabel(for: key.keyCode) : nil
         let isPressed = viewModel.pressedKeyCodes.contains(key.keyCode)
-        let isSelected = selectedKeyCode == key.keyCode
+        let isSwapSource = isSwapMode && swapFirstKeyCode == key.keyCode
+        let isSelected = !isSwapMode && selectedKeyCode == key.keyCode
         let affectingRules = viewModel.rulesAffecting(keyCode: key.keyCode).filter(\.isEnabled)
         let hasMapping = !affectingRules.isEmpty
 
-        let tintColor: Color? = isPressed ? .green : (isSelected ? .accentColor : (hasMapping ? .blue : nil))
+        let tintColor: Color? = isSwapSource ? .purple : (isPressed ? .green : (isSelected ? .accentColor : (hasMapping ? affectingRules.first?.category.accentColor : nil)))
 
         return Button {
-            selectedKeyCode = key.keyCode
+            handleKeyClick(key)
         } label: {
             ZStack(alignment: .topTrailing) {
                 VStack(spacing: 1) {
@@ -82,7 +194,7 @@ struct VisualKeyboardView: View {
                     }
                     Text(label)
                         .font(.system(size: label.count > 3 ? 10.5 : 13, weight: .semibold, design: .rounded))
-                        .foregroundStyle(isPressed ? .green : (isSelected ? Color.accentColor : .primary))
+                        .foregroundStyle(isSwapSource ? .purple : (isPressed ? .green : (isSelected ? Color.accentColor : .primary)))
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                 }
@@ -100,17 +212,18 @@ struct VisualKeyboardView: View {
                 RoundedRectangle(cornerRadius: 9, style: .continuous)
                     .fill(
                         tintColor != nil
-                            ? tintColor!.opacity(isPressed ? 0.28 : 0.16)
+                            ? tintColor!.opacity(isPressed || isSwapSource ? 0.28 : 0.16)
                             : Color.primary.opacity(key.isModifier ? 0.09 : 0.055)
                     )
                     .overlay {
                         RoundedRectangle(cornerRadius: 9, style: .continuous)
                             .strokeBorder(
-                                tintColor != nil ? tintColor!.opacity(0.55) : Color.primary.opacity(0.14),
-                                lineWidth: isSelected || isPressed ? 1.5 : 0.75
+                                tintColor != nil ? tintColor!.opacity(0.6) : Color.primary.opacity(0.14),
+                                lineWidth: isSelected || isPressed || isSwapSource ? 1.6 : 0.75
                             )
                     }
             }
+            .opacity(isSwapMode && key.isModifier ? 0.45 : 1.0)
             .scaleEffect(isPressed ? 0.94 : 1.0)
             .animation(.easeOut(duration: 0.08), value: isPressed)
         }
@@ -139,11 +252,14 @@ struct VisualKeyboardView: View {
 
                         if !KeyCatalog.isModifier(keyCode) {
                             HStack(spacing: 6) {
+                                quickActionButton("Swap With…", icon: "arrow.left.arrow.right", color: .purple) {
+                                    withAnimation(.snappy(duration: 0.2)) {
+                                        isSwapMode = true
+                                        swapFirstKeyCode = keyCode
+                                    }
+                                }
                                 quickActionButton("AltGr Symbol", icon: "at", color: .blue) {
                                     viewModel.openNewRuleSheet(category: .character, keyCode: keyCode)
-                                }
-                                quickActionButton("Swap Key", icon: "arrow.left.arrow.right", color: .purple) {
-                                    viewModel.openNewRuleSheet(category: .keySwap, keyCode: keyCode)
                                 }
                                 quickActionButton("Ctrl Shortcut", icon: "command", color: .orange) {
                                     viewModel.openNewRuleSheet(category: .shortcut, keyCode: keyCode)
@@ -156,34 +272,46 @@ struct VisualKeyboardView: View {
                     }
 
                     if rules.isEmpty {
-                        Text("No mappings currently use this key. Use one of the quick buttons above to map it.")
+                        Text("No mappings use this key yet. Click \"Swap With…\" to swap it directly on the keyboard, or create a symbol/shortcut rule.")
                             .font(.system(size: 12))
                             .foregroundStyle(.secondary)
                     } else {
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 8) {
                                 ForEach(rules) { rule in
-                                    Button {
-                                        viewModel.openEditRuleSheet(rule)
-                                    } label: {
-                                        HStack(spacing: 6) {
-                                            Circle()
-                                                .fill(rule.isEnabled ? rule.category.accentColor : .gray)
-                                                .frame(width: 7, height: 7)
-                                            Text(rule.name)
-                                                .font(.system(size: 12, weight: .semibold))
-                                            Text("• \(viewModel.describeAction(rule.action))")
-                                                .font(.system(size: 11.5))
-                                                .foregroundStyle(.secondary)
+                                    HStack(spacing: 6) {
+                                        Button {
+                                            viewModel.openEditRuleSheet(rule)
+                                        } label: {
+                                            HStack(spacing: 6) {
+                                                Circle()
+                                                    .fill(rule.isEnabled ? rule.category.accentColor : .gray)
+                                                    .frame(width: 7, height: 7)
+                                                Text(rule.name)
+                                                    .font(.system(size: 12, weight: .semibold))
+                                                Text("• \(viewModel.describeAction(rule.action))")
+                                                    .font(.system(size: 11.5))
+                                                    .foregroundStyle(.secondary)
+                                            }
                                         }
-                                        .padding(.horizontal, 10)
-                                        .padding(.vertical, 6)
-                                        .background {
-                                            Capsule()
-                                                .fill(Color.primary.opacity(0.06))
+                                        .buttonStyle(.plain)
+
+                                        Button {
+                                            viewModel.deleteRule(rule)
+                                        } label: {
+                                            Image(systemName: "xmark.circle.fill")
+                                                .font(.system(size: 12))
+                                                .foregroundStyle(.tertiary)
                                         }
+                                        .buttonStyle(.plain)
+                                        .help("Remove mapping")
                                     }
-                                    .buttonStyle(.plain)
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 6)
+                                    .background {
+                                        Capsule()
+                                            .fill(Color.primary.opacity(0.06))
+                                    }
                                 }
                             }
                         }
@@ -215,14 +343,5 @@ struct VisualKeyboardView: View {
             }
         }
         .buttonStyle(.plain)
-    }
-
-    private func legendDot(color: Color, label: String) -> some View {
-        HStack(spacing: 5) {
-            Circle().fill(color).frame(width: 7, height: 7)
-            Text(label)
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(.secondary)
-        }
     }
 }

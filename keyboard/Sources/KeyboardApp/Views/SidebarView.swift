@@ -13,6 +13,17 @@ struct SidebarView: View {
 
             ScrollView(.vertical, showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 16) {
+                    // Primary Visual Keyboard first
+                    VStack(alignment: .leading, spacing: 4) {
+                        navRow(
+                            title: "Visual Keyboard",
+                            icon: "keyboard",
+                            count: nil,
+                            tint: .teal,
+                            destination: .visualKeyboard
+                        )
+                    }
+
                     // Mappings section
                     VStack(alignment: .leading, spacing: 4) {
                         sectionHeader("MAPPINGS")
@@ -39,14 +50,6 @@ struct SidebarView: View {
                     // Tools section
                     VStack(alignment: .leading, spacing: 4) {
                         sectionHeader("TOOLS")
-
-                        navRow(
-                            title: "Visual Keyboard",
-                            icon: "keyboard",
-                            count: nil,
-                            tint: .teal,
-                            destination: .visualKeyboard
-                        )
 
                         navRow(
                             title: "Live Tester",
