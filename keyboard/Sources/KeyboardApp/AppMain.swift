@@ -109,6 +109,17 @@ private struct MenuBarContentView: View {
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // Enforce single instance so LaunchAgent + Dock/Spotlight never run two copies that overwrite config.json.
+        let bundleID = Bundle.main.bundleIdentifier ?? "com.csabicsongor.mac.keyboard"
+        let myPID = ProcessInfo.processInfo.processIdentifier
+        let others = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID)
+            .filter { $0.processIdentifier != myPID }
+        if let existing = others.first {
+            existing.activate(options: [.activateAllWindows])
+            NSApp.terminate(nil)
+            return
+        }
+
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
     }
