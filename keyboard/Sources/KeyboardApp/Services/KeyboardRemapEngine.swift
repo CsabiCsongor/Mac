@@ -171,13 +171,19 @@ final class KeyboardRemapEngine: @unchecked Sendable {
                 case .suppressOnly:
                     return nil
                 case let .remappedKey(targetKeyCode, fixedFlags):
-                    postKeyEvent(
-                        keyCode: targetKeyCode,
-                        keyDown: false,
-                        flags: fixedFlags ?? event.flags,
-                        isAutorepeat: false
-                    )
-                    return nil
+                    if let fixedFlags {
+                        postKeyEvent(
+                            keyCode: targetKeyCode,
+                            keyDown: false,
+                            flags: fixedFlags,
+                            isAutorepeat: false,
+                            keyboardType: event.getIntegerValueField(.keyboardEventKeyboardType)
+                        )
+                        return nil
+                    } else {
+                        event.setIntegerValueField(.keyboardEventKeycode, value: Int64(targetKeyCode))
+                        return Unmanaged.passUnretained(event)
+                    }
                 }
             }
             return Unmanaged.passUnretained(event)
@@ -339,7 +345,8 @@ final class KeyboardRemapEngine: @unchecked Sendable {
                     keyCode: resolvedTarget,
                     keyDown: true,
                     flags: outFlags,
-                    isAutorepeat: isAutorepeat
+                    isAutorepeat: isAutorepeat,
+                    keyboardType: event.getIntegerValueField(.keyboardEventKeyboardType)
                 )
                 if snapshot.observeLiveKeys {
                     let inputDesc = describeInput(keyCode: rawKeyCode, mods: currentMods, layout: snapshot.layout)
@@ -388,12 +395,7 @@ final class KeyboardRemapEngine: @unchecked Sendable {
         // --- Apply Stage 1 Key Swap / Remap if no Stage 2 combo overrode it ---
         if let stage1Rule, effectiveKeyCode != rawKeyCode {
             activeRemaps[rawKeyCode] = .remappedKey(targetKeyCode: effectiveKeyCode, fixedFlags: nil)
-            postKeyEvent(
-                keyCode: effectiveKeyCode,
-                keyDown: true,
-                flags: event.flags,
-                isAutorepeat: isAutorepeat
-            )
+            event.setIntegerValueField(.keyboardEventKeycode, value: Int64(effectiveKeyCode))
             if snapshot.observeLiveKeys {
                 let inputDesc = describeInput(keyCode: rawKeyCode, mods: currentMods, layout: snapshot.layout)
                 let outputDesc = describeInput(keyCode: effectiveKeyCode, mods: currentMods, layout: snapshot.layout)
@@ -406,7 +408,7 @@ final class KeyboardRemapEngine: @unchecked Sendable {
                 )
                 onFeedback?(LiveKeyFeedback(keyCode: rawKeyCode, isKeyDown: true, logItem: item))
             }
-            return nil
+            return Unmanaged.passUnretained(event)
         }
 
         // No rule matched — pass through untouched
@@ -531,11 +533,20 @@ final class KeyboardRemapEngine: @unchecked Sendable {
         keyCode: UInt16,
         keyDown: Bool,
         flags: CGEventFlags,
-        isAutorepeat: Bool
+        isAutorepeat: Bool,
+        keyboardType: Int64 = 0
     ) {
-        guard let source = CGEventSource(stateID: .privateState),
-              let event = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(keyCode), keyDown: keyDown) else {
+        guard let source = CGEventSource(stateID: .privateState) else {
             return
+        }
+        if keyboardType != 0 {
+            source.keyboardType = CGEventSourceKeyboardType(keyboardType)
+        }
+        guard let event = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(keyCode), keyDown: keyDown) else {
+            return
+        }
+        if keyboardType != 0 {
+            event.setIntegerValueField(.keyboardEventKeyboardType, value: keyboardType)
         }
         event.flags = flags
         event.setIntegerValueField(.eventSourceUserData, value: Self.syntheticEventMarker)
