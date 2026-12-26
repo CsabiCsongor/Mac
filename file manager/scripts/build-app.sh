@@ -7,6 +7,12 @@ APP_NAME="File Manager"
 BUNDLE_ID="com.csabicsongor.mac.filemanager"
 DIST_DIR="$PROJECT_DIR/dist"
 APP_BUNDLE="$DIST_DIR/$APP_NAME.app"
+ICON_SRC="$PROJECT_DIR/Resources/AppIcon.icns"
+
+INSTALL_TO_APPS=false
+if [[ "${1:-}" == "--install" ]]; then
+    INSTALL_TO_APPS=true
+fi
 
 echo "Building FileManagerApp (release)..."
 cd "$PROJECT_DIR"
@@ -22,6 +28,10 @@ mkdir -p "$APP_BUNDLE/Contents/Resources"
 cp "$BIN_PATH" "$APP_BUNDLE/Contents/MacOS/FileManagerApp"
 chmod +x "$APP_BUNDLE/Contents/MacOS/FileManagerApp"
 
+if [[ -f "$ICON_SRC" ]]; then
+    cp "$ICON_SRC" "$APP_BUNDLE/Contents/Resources/AppIcon.icns"
+fi
+
 cat > "$APP_BUNDLE/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -33,6 +43,8 @@ cat > "$APP_BUNDLE/Contents/Info.plist" <<EOF
     <string>$APP_NAME</string>
     <key>CFBundleExecutable</key>
     <string>FileManagerApp</string>
+    <key>CFBundleIconFile</key>
+    <string>AppIcon</string>
     <key>CFBundleIdentifier</key>
     <string>$BUNDLE_ID</string>
     <key>CFBundleInfoDictionaryVersion</key>
@@ -55,5 +67,20 @@ cat > "$APP_BUNDLE/Contents/Info.plist" <<EOF
 </plist>
 EOF
 
+# Ad-hoc sign so macOS LaunchServices & Gatekeeper treat the bundle cleanly
+codesign --force --deep --sign - "$APP_BUNDLE" >/dev/null 2>&1 || true
+
 echo "Done! App bundle created at: $APP_BUNDLE"
-echo "Launch with: open \"$APP_BUNDLE\""
+
+if [[ "$INSTALL_TO_APPS" == true ]]; then
+    DEST="/Applications/$APP_NAME.app"
+    echo "Installing to $DEST..."
+    rm -rf "$DEST"
+    cp -R "$APP_BUNDLE" "$DEST"
+    touch "$DEST"
+    /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$DEST" >/dev/null 2>&1 || true
+    echo "Installed! '$APP_NAME' is now available in Applications and Spotlight."
+else
+    echo "Launch with: open \"$APP_BUNDLE\""
+    echo "Or install into /Applications with: ./scripts/build-app.sh --install"
+fi

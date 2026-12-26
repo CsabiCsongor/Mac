@@ -62,11 +62,10 @@ cd "file manager"
 swift run
 ```
 
-Or build a standalone macOS `.app` bundle:
+Or build a standalone macOS `.app` bundle and install it into `/Applications`:
 
 ```bash
 cd "file manager"
 chmod +x scripts/build-app.sh
-./scripts/build-app.sh
-open "dist/File Manager.app"
+./scripts/build-app.sh --install
 ```
