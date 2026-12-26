@@ -376,11 +376,14 @@ struct RuleEditorSheet: View {
                     .foregroundStyle(.secondary)
                 Spacer()
                 Menu {
+                    Button("Right ⌘ + V (MacBook right of Space)") {
+                        triggerStroke = KeyStroke(keyCode: KeyCatalog.v, character: "v", modifiers: ModifierSpec(command: .right), matchMode: .layoutCharacter)
+                    }
+                    Button("AltGr (R⌥) + V") {
+                        triggerStroke = KeyStroke(keyCode: KeyCatalog.v, character: "v", modifiers: ModifierSpec(option: .right), matchMode: .layoutCharacter)
+                    }
                     Button("⌥ + Q (macOS @)") {
                         triggerStroke = KeyStroke(keyCode: KeyCatalog.q, character: "q", modifiers: ModifierSpec(option: .any), matchMode: .layoutCharacter)
-                    }
-                    Button("AltGr + V") {
-                        triggerStroke = KeyStroke(keyCode: KeyCatalog.v, character: "v", modifiers: ModifierSpec(option: .right), matchMode: .layoutCharacter)
                     }
                     Button("⌃ + V") {
                         triggerStroke = KeyStroke(keyCode: KeyCatalog.v, character: "v", modifiers: ModifierSpec(control: .any), matchMode: .layoutCharacter)

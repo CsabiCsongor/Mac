@@ -110,10 +110,16 @@ struct KeyRecorderView: View {
                     }
 
                     modifierToggleChip(
-                        label: "⌘ Cmd",
-                        isOn: keyStroke.modifiers.command != nil
+                        label: keyStroke.modifiers.command == .right ? "Right ⌘" : (keyStroke.modifiers.command == .left ? "Left ⌘" : "⌘ Cmd"),
+                        isOn: keyStroke.modifiers.command != nil,
+                        highlight: keyStroke.modifiers.command == .right ? .purple : .accentColor
                     ) {
-                        keyStroke.modifiers.command = keyStroke.modifiers.command == nil ? .any : nil
+                        switch keyStroke.modifiers.command {
+                        case nil: keyStroke.modifiers.command = .right
+                        case .right: keyStroke.modifiers.command = .any
+                        case .any: keyStroke.modifiers.command = .left
+                        case .left: keyStroke.modifiers.command = nil
+                        }
                     }
 
                     Spacer()

@@ -237,7 +237,11 @@ struct HeldModifiersState: Sendable, Equatable {
         if hasShift {
             spec.shift = .any
         }
-        if hasCommand {
+        if rightCommand && !leftCommand {
+            spec.command = .right
+        } else if leftCommand && !rightCommand {
+            spec.command = .any
+        } else if leftCommand && rightCommand {
             spec.command = .any
         }
         return spec
