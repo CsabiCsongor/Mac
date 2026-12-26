@@ -64,6 +64,7 @@ final class KeyboardViewModel {
     private let engine = KeyboardRemapEngine()
     private var permissionTimer: Timer?
     private var workspaceObserver: NSObjectProtocol?
+    private var terminateObserver: NSObjectProtocol?
     private var toastDismissTask: Task<Void, Never>?
 
     init() {
@@ -105,6 +106,7 @@ final class KeyboardViewModel {
         }
 
         observeFrontmostApp()
+        observeAppTermination()
         pushSnapshotToEngine()
         refreshAccessibilityStatus()
         startPermissionMonitor()
@@ -139,6 +141,15 @@ final class KeyboardViewModel {
 
     func count(for category: RuleCategory) -> Int {
         rules.filter { $0.category == category }.count
+    }
+
+    func isKeySwapped(_ keyCode: UInt16) -> Bool {
+        rules.contains { rule in
+            guard rule.isEnabled, case let .remapKey(targetKC, _, bidirectional) = rule.action else {
+                return false
+            }
+            return rule.trigger.keyCode == keyCode || (bidirectional && targetKC == keyCode)
+        }
     }
 
     func rulesAffecting(keyCode: UInt16) -> [KeyMappingRule] {
@@ -471,6 +482,18 @@ final class KeyboardViewModel {
             let bundleID = (notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?.bundleIdentifier ?? ""
             Task { @MainActor [weak self] in
                 self?.engine.updateSnapshot { $0.frontmostBundleID = bundleID }
+            }
+        }
+    }
+
+    private func observeAppTermination() {
+        terminateObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.willTerminateNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.syncAndSave()
             }
         }
     }

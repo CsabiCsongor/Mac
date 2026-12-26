@@ -2,7 +2,7 @@ import SwiftUI
 
 struct VisualKeyboardView: View {
     @Bindable var viewModel: KeyboardViewModel
-    @ViewState private var selectedKeyCode: UInt16? = KeyCatalog.v
+    @ViewState private var selectedKeyCode: UInt16? = nil
     @ViewState private var isSwapMode: Bool = false
     @ViewState private var swapFirstKeyCode: UInt16? = nil
 
@@ -316,6 +316,18 @@ struct VisualKeyboardView: View {
                             }
                         }
                     }
+                }
+                .padding(14)
+                .liquidGlass(in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            } else {
+                HStack(spacing: 10) {
+                    Image(systemName: "hand.tap")
+                        .font(.system(size: 15, weight: .medium))
+                        .foregroundStyle(.secondary)
+                    Text("Click any key on the keyboard above to inspect its rules, swap it, or add an AltGr symbol / Action shortcut.")
+                        .font(.system(size: 12.5))
+                        .foregroundStyle(.secondary)
+                    Spacer()
                 }
                 .padding(14)
                 .liquidGlass(in: RoundedRectangle(cornerRadius: 16, style: .continuous))
