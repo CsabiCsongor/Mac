@@ -29,6 +29,7 @@ struct ToolbarView: View {
                         .background(
                             Capsule().fill(Color.accentColor)
                         )
+                        .fixedSize()
                     }
                     .buttonStyle(.plain)
                     .disabled(viewModel.isCapturing)

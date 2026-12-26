@@ -111,10 +111,10 @@ final class SnipViewModel {
             return
         }
 
-        // Hide the Snipping Tool window so it never blocks the capture target.
+        // Make the Snipping Tool window invisible & click-through without closing/ordering out (prevents macOS from terminating the app).
         let mainWindow = NSApp.windows.first(where: { $0.isVisible && !($0 is NSPanel) })
-        mainWindow?.orderOut(nil)
-        try? await Task.sleep(for: .milliseconds(170))
+        hideWindowForCapture(mainWindow)
+        try? await Task.sleep(for: .milliseconds(120))
 
         do {
             let (frames, windows) = try await captureService.captureAllDisplaysInMemory()
@@ -160,8 +160,8 @@ final class SnipViewModel {
         Task { [weak self] in
             guard let self else { return }
             let mainWindow = NSApp.windows.first(where: { $0.isVisible && !($0 is NSPanel) })
-            mainWindow?.orderOut(nil)
-            try? await Task.sleep(for: .milliseconds(150))
+            self.hideWindowForCapture(mainWindow)
+            try? await Task.sleep(for: .milliseconds(120))
 
             let image = await self.captureService.captureViaSystemInteractiveFallback(mode: self.captureMode)
             if let image {
@@ -176,7 +176,14 @@ final class SnipViewModel {
         captureService.openScreenRecordingSettings()
     }
 
+    private func hideWindowForCapture(_ window: NSWindow?) {
+        window?.alphaValue = 0
+        window?.ignoresMouseEvents = true
+    }
+
     private func restoreWindow(_ window: NSWindow?) {
+        window?.alphaValue = 1
+        window?.ignoresMouseEvents = false
         NSApp.activate(ignoringOtherApps: true)
         window?.makeKeyAndOrderFront(nil)
     }
