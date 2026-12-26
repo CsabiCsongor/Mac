@@ -81,12 +81,6 @@ struct SnipCanvasView: View {
                 .transition(.scale(scale: 0.92).combined(with: .opacity))
             }
 
-            // Screen Recording Permission Guidance Card
-            if viewModel.showPermissionPrompt {
-                PermissionPromptOverlay(viewModel: viewModel)
-                    .transition(.opacity.combined(with: .scale(scale: 0.96)))
-            }
-
             // Transient Liquid Glass Toast Notification
             if let toast = viewModel.toastMessage {
                 VStack {
@@ -203,60 +197,6 @@ private struct ShortcutHintPill: View {
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
         }
-    }
-}
-
-private struct PermissionPromptOverlay: View {
-    @Bindable var viewModel: SnipViewModel
-
-    var body: some View {
-        VStack(spacing: 14) {
-            Image(systemName: "lock.shield")
-                .font(.system(size: 32, weight: .medium))
-                .foregroundStyle(Color.accentColor)
-
-            Text("Screen Recording Permission Needed")
-                .font(.system(size: 16, weight: .semibold))
-
-            Text("Allow Snipping Tool in System Settings → Privacy & Security → Screen & System Audio Recording for the full Liquid Glass capture overlay, or use macOS System Capture immediately (still never saves to disk).")
-                .font(.system(size: 12.5))
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: 420)
-
-            HStack(spacing: 10) {
-                Button("Open System Settings") {
-                    viewModel.openScreenRecordingSettings()
-                }
-                .buttonStyle(.plain)
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(.white)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 7)
-                .background(Capsule().fill(Color.accentColor))
-
-                Button("Use macOS System Capture") {
-                    viewModel.startSystemFallbackCapture()
-                }
-                .buttonStyle(.plain)
-                .font(.system(size: 12, weight: .medium))
-                .padding(.horizontal, 14)
-                .padding(.vertical, 7)
-                .background(Capsule().fill(Color.primary.opacity(0.10)))
-
-                Button("Dismiss") {
-                    viewModel.showPermissionPrompt = false
-                }
-                .buttonStyle(.plain)
-                .font(.system(size: 12))
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 8)
-            }
-            .padding(.top, 4)
-        }
-        .padding(24)
-        .liquidGlass(in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .shadow(color: .black.opacity(0.22), radius: 24, y: 10)
     }
 }
 

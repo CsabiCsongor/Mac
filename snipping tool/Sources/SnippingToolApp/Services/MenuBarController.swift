@@ -60,15 +60,6 @@ final class MenuBarController: NSObject {
 
         menu.addItem(.separator())
 
-        let instantItem = NSMenuItem(
-            title: "Start Snip on Launch / Dock Click",
-            action: #selector(toggleInstantCapture),
-            keyEquivalent: ""
-        )
-        instantItem.target = self
-        instantItem.state = viewModel.instantCaptureOnLaunch ? .on : .off
-        menu.addItem(instantItem)
-
         let openItem = NSMenuItem(title: "Open Snipping Tool Window", action: #selector(openMainWindow), keyEquivalent: "")
         openItem.target = self
         menu.addItem(openItem)
@@ -92,10 +83,6 @@ final class MenuBarController: NSObject {
         guard let raw = sender.representedObject as? String,
               let mode = CaptureMode(rawValue: raw) else { return }
         viewModel?.captureMode = mode
-    }
-
-    @objc private func toggleInstantCapture() {
-        viewModel?.instantCaptureOnLaunch.toggle()
     }
 
     @objc private func openMainWindow() {

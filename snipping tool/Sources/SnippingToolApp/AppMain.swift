@@ -102,20 +102,11 @@ struct SnippingToolApp: App {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var menuBarController: MenuBarController?
     private weak var viewModel: SnipViewModel?
-    private var didTriggerInitialCapture = false
 
     func attach(viewModel: SnipViewModel) {
         self.viewModel = viewModel
         if menuBarController == nil {
             menuBarController = MenuBarController(viewModel: viewModel)
-        }
-        if !didTriggerInitialCapture {
-            didTriggerInitialCapture = true
-            if viewModel.instantCaptureOnLaunch && !viewModel.hasSnip {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
-                    viewModel.startNewSnip()
-                }
-            }
         }
     }
 

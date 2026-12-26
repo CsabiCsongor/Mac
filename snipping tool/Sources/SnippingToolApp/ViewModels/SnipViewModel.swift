@@ -13,11 +13,6 @@ final class SnipViewModel {
     var captureDelay: CaptureDelay = .none
     var autoCopyToClipboard: Bool = true
     var exportFormat: ExportFormat = .png
-    var instantCaptureOnLaunch: Bool = UserDefaults.standard.object(forKey: "instantCaptureOnLaunch") as? Bool ?? true {
-        didSet {
-            UserDefaults.standard.set(instantCaptureOnLaunch, forKey: "instantCaptureOnLaunch")
-        }
-    }
 
     /// Primary editor window reference so Menu Bar & Dock clicks can hide/restore cleanly without terminating.
     weak var mainWindow: NSWindow?
@@ -51,10 +46,8 @@ final class SnipViewModel {
     var countdownRemaining: Int?
     var toastMessage: String?
     var errorMessage: String?
-    var showPermissionPrompt: Bool = false
 
     private let captureService = ScreenCaptureService()
-    private let overlayController = CaptureOverlayController()
     private var toastTask: Task<Void, Never>?
     private var captureTask: Task<Void, Never>?
 
@@ -98,9 +91,8 @@ final class SnipViewModel {
 
     private func runCapturePipeline() async {
         isCapturing = true
-        showPermissionPrompt = false
 
-        // Optional Windows-style countdown delay before hiding the window & freezing the screen.
+        // Optional Windows-style countdown delay before hiding the window & capturing.
         if captureDelay.rawValue > 0 {
             for seconds in stride(from: captureDelay.rawValue, through: 1, by: -1) {
                 if Task.isCancelled {
@@ -122,78 +114,14 @@ final class SnipViewModel {
         // Hide the Snipping Tool window so it never blocks the capture target.
         let windowToRestore = mainWindow ?? NSApp.windows.first(where: { !($0 is NSPanel) })
         windowToRestore?.orderOut(nil)
-        try? await Task.sleep(for: .milliseconds(170))
+        try? await Task.sleep(for: .milliseconds(160))
 
-        // Only call ScreenCaptureKit when macOS already reports permission granted;
-        // otherwise skip straight to Apple's in-memory `screencapture -c` so macOS never pops up a blocking Settings dialog.
-        if !captureService.hasScreenRecordingPermission {
-            let fallbackImage = await captureService.captureViaSystemInteractiveFallback(mode: captureMode)
-            if let fallbackImage {
-                applyCapturedImage(fallbackImage)
-            }
-            restoreWindow(windowToRestore)
-            isCapturing = false
-            return
+        let image = await captureService.captureInMemory(mode: captureMode)
+        if let image {
+            applyCapturedImage(image)
         }
-
-        do {
-            let (frames, windows) = try await captureService.captureAllDisplaysInMemory()
-
-            if captureMode == .fullScreen && frames.count == 1 {
-                // Single display full-screen capture completes immediately.
-                applyCapturedImage(frames[0].cgImage)
-                restoreWindow(windowToRestore)
-                isCapturing = false
-                return
-            }
-
-            overlayController.present(
-                frames: frames,
-                windows: windows,
-                initialMode: captureMode
-            ) { [weak self] resultImage in
-                guard let self else { return }
-                if let resultImage {
-                    self.applyCapturedImage(resultImage)
-                }
-                self.restoreWindow(windowToRestore)
-                self.isCapturing = false
-            }
-        } catch ScreenCaptureError.permissionDenied {
-            // macOS TCC can reject a freshly rebuilt ad-hoc binary even when the Settings toggle appears ON.
-            // Fall back seamlessly to macOS's built-in interactive `screencapture -c` (in-memory only, zero files saved).
-            let fallbackImage = await captureService.captureViaSystemInteractiveFallback(mode: captureMode)
-            if let fallbackImage {
-                applyCapturedImage(fallbackImage)
-            }
-            restoreWindow(windowToRestore)
-            isCapturing = false
-        } catch {
-            restoreWindow(windowToRestore)
-            isCapturing = false
-            errorMessage = error.localizedDescription
-        }
-    }
-
-    /// Fallback capture using macOS's built-in interactive `screencapture -c` directly to memory (never saves to disk).
-    func startSystemFallbackCapture() {
-        showPermissionPrompt = false
-        guard !isCapturing else { return }
-        isCapturing = true
-
-        Task { [weak self] in
-            guard let self else { return }
-            let windowToRestore = self.mainWindow ?? NSApp.windows.first(where: { !($0 is NSPanel) })
-            windowToRestore?.orderOut(nil)
-            try? await Task.sleep(for: .milliseconds(150))
-
-            let image = await self.captureService.captureViaSystemInteractiveFallback(mode: self.captureMode)
-            if let image {
-                self.applyCapturedImage(image)
-            }
-            self.restoreWindow(windowToRestore)
-            self.isCapturing = false
-        }
+        restoreWindow(windowToRestore)
+        isCapturing = false
     }
 
     func showMainWindow() {
@@ -201,7 +129,7 @@ final class SnipViewModel {
         restoreWindow(window)
     }
 
-    /// Called when the user closes the window: discards any unsaved in-memory snip and hides the window so the Menu Bar icon stays ready for 1-click capture.
+    /// Called when the user closes the window: discards any unsaved in-memory snip and hides the window so the Menu Bar icon stays ready.
     func handleWindowClosedWithoutSaving() {
         if hasUnsavedChanges {
             capturedImage = nil
@@ -218,17 +146,7 @@ final class SnipViewModel {
 
     /// Called when the user clicks the Dock icon while the app is running.
     func handleDockReopen() {
-        let window = mainWindow ?? NSApp.windows.first(where: { !($0 is NSPanel) })
-        let isHidden = (window?.isVisible == false)
-        if instantCaptureOnLaunch && isHidden && !hasSnip && !isCapturing {
-            startNewSnip()
-        } else {
-            restoreWindow(window)
-        }
-    }
-
-    func openScreenRecordingSettings() {
-        captureService.openScreenRecordingSettings()
+        showMainWindow()
     }
 
     private func restoreWindow(_ window: NSWindow?) {

@@ -6,7 +6,6 @@ enum CaptureMode: String, CaseIterable, Identifiable, Sendable {
     case rectangle = "Rectangle"
     case window = "Window"
     case fullScreen = "Full Screen"
-    case freeform = "Freeform"
 
     var id: String { rawValue }
 
@@ -15,7 +14,6 @@ enum CaptureMode: String, CaseIterable, Identifiable, Sendable {
         case .rectangle: return "rectangle.dashed"
         case .window: return "macwindow"
         case .fullScreen: return "rectangle.inset.filled"
-        case .freeform: return "lasso"
         }
     }
 
@@ -24,7 +22,6 @@ enum CaptureMode: String, CaseIterable, Identifiable, Sendable {
         case .rectangle: return "Rectangle"
         case .window: return "Window"
         case .fullScreen: return "Full Screen"
-        case .freeform: return "Freeform"
         }
     }
 
@@ -32,8 +29,7 @@ enum CaptureMode: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .rectangle: return "Drag to select any rectangular area"
         case .window: return "Click any open window to capture it"
-        case .fullScreen: return "Capture an entire display"
-        case .freeform: return "Draw a freehand shape around an area"
+        case .fullScreen: return "Capture the entire display"
         }
     }
 }
