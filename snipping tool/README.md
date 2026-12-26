@@ -9,6 +9,9 @@ A native macOS screen capture and markup utility designed with **macOS Liquid Gl
 
 ## Features
 
+- **One-Click Capture (Zero Keyboard Needed)**:
+  - **Menu Bar Scissors Icon**: Single left-click the scissors icon in the macOS menu bar to freeze the screen and start snipping immediately. Right-click for mode selection, opening the window, or quitting.
+  - **Instant Capture on Launch / Dock Click**: Clicking `Snipping Tool` in Applications or the Dock immediately enters snip capture mode (can be toggled in the Menu Bar right-click menu). Closing the window discards any unsaved snip and keeps the app ready in the Menu Bar.
 - **4 Windows-Style Snip Modes**:
   - **Rectangle**: Drag to select any rectangular region with live pixel dimension readout.
   - **Window**: Hover over any on-screen window to highlight it with a glass border and click to capture.

@@ -13,6 +13,14 @@ final class SnipViewModel {
     var captureDelay: CaptureDelay = .none
     var autoCopyToClipboard: Bool = true
     var exportFormat: ExportFormat = .png
+    var instantCaptureOnLaunch: Bool = UserDefaults.standard.object(forKey: "instantCaptureOnLaunch") as? Bool ?? true {
+        didSet {
+            UserDefaults.standard.set(instantCaptureOnLaunch, forKey: "instantCaptureOnLaunch")
+        }
+    }
+
+    /// Primary editor window reference so Menu Bar & Dock clicks can hide/restore cleanly without terminating.
+    weak var mainWindow: NSWindow?
 
     // MARK: - Active In-Memory Snip State
     var capturedImage: CGImage?
@@ -112,8 +120,8 @@ final class SnipViewModel {
         }
 
         // Hide the Snipping Tool window so it never blocks the capture target.
-        let mainWindow = NSApp.windows.first(where: { $0.isVisible && !($0 is NSPanel) })
-        mainWindow?.orderOut(nil)
+        let windowToRestore = mainWindow ?? NSApp.windows.first(where: { !($0 is NSPanel) })
+        windowToRestore?.orderOut(nil)
         try? await Task.sleep(for: .milliseconds(170))
 
         do {
@@ -122,7 +130,7 @@ final class SnipViewModel {
             if captureMode == .fullScreen && frames.count == 1 {
                 // Single display full-screen capture completes immediately.
                 applyCapturedImage(frames[0].cgImage)
-                restoreWindow(mainWindow)
+                restoreWindow(windowToRestore)
                 isCapturing = false
                 return
             }
@@ -136,16 +144,16 @@ final class SnipViewModel {
                 if let resultImage {
                     self.applyCapturedImage(resultImage)
                 }
-                self.restoreWindow(mainWindow)
+                self.restoreWindow(windowToRestore)
                 self.isCapturing = false
             }
         } catch ScreenCaptureError.permissionDenied {
-            restoreWindow(mainWindow)
+            restoreWindow(windowToRestore)
             isCapturing = false
             captureService.requestScreenRecordingPermission()
             showPermissionPrompt = true
         } catch {
-            restoreWindow(mainWindow)
+            restoreWindow(windowToRestore)
             isCapturing = false
             errorMessage = error.localizedDescription
         }
@@ -159,16 +167,47 @@ final class SnipViewModel {
 
         Task { [weak self] in
             guard let self else { return }
-            let mainWindow = NSApp.windows.first(where: { $0.isVisible && !($0 is NSPanel) })
-            mainWindow?.orderOut(nil)
+            let windowToRestore = self.mainWindow ?? NSApp.windows.first(where: { !($0 is NSPanel) })
+            windowToRestore?.orderOut(nil)
             try? await Task.sleep(for: .milliseconds(150))
 
             let image = await self.captureService.captureViaSystemInteractiveFallback(mode: self.captureMode)
             if let image {
                 self.applyCapturedImage(image)
             }
-            self.restoreWindow(mainWindow)
+            self.restoreWindow(windowToRestore)
             self.isCapturing = false
+        }
+    }
+
+    func showMainWindow() {
+        let window = mainWindow ?? NSApp.windows.first(where: { !($0 is NSPanel) })
+        restoreWindow(window)
+    }
+
+    /// Called when the user closes the window: discards any unsaved in-memory snip and hides the window so the Menu Bar icon stays ready for 1-click capture.
+    func handleWindowClosedWithoutSaving() {
+        if hasUnsavedChanges {
+            capturedImage = nil
+            annotations = []
+            activeAnnotation = nil
+            undoStack = []
+            redoStack = []
+            savedFileURL = nil
+            hasUnsavedChanges = false
+            isCropping = false
+            activeTool = .none
+        }
+    }
+
+    /// Called when the user clicks the Dock icon while the app is running.
+    func handleDockReopen() {
+        let window = mainWindow ?? NSApp.windows.first(where: { !($0 is NSPanel) })
+        let isHidden = (window?.isVisible == false)
+        if instantCaptureOnLaunch && isHidden && !hasSnip && !isCapturing {
+            startNewSnip()
+        } else {
+            restoreWindow(window)
         }
     }
 

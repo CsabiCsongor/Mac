@@ -8,8 +8,15 @@ struct MainWindowView: View {
             WindowVibrancyBackground(material: .underWindowBackground)
                 .ignoresSafeArea()
 
-            WindowChromeConfigurator()
-                .frame(width: 0, height: 0)
+            WindowChromeConfigurator(
+                onWindowReady: { window in
+                    viewModel.mainWindow = window
+                },
+                onWindowClose: {
+                    viewModel.handleWindowClosedWithoutSaving()
+                }
+            )
+            .frame(width: 0, height: 0)
 
             VStack(spacing: 4) {
                 ToolbarView(viewModel: viewModel)

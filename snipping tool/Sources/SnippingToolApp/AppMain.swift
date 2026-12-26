@@ -9,6 +9,9 @@ struct SnippingToolApp: App {
     var body: some Scene {
         WindowGroup {
             MainWindowView(viewModel: viewModel)
+                .onAppear {
+                    appDelegate.attach(viewModel: viewModel)
+                }
         }
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 980, height: 660)
@@ -95,13 +98,38 @@ struct SnippingToolApp: App {
     }
 }
 
+@MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    private var menuBarController: MenuBarController?
+    private weak var viewModel: SnipViewModel?
+    private var didTriggerInitialCapture = false
+
+    func attach(viewModel: SnipViewModel) {
+        self.viewModel = viewModel
+        if menuBarController == nil {
+            menuBarController = MenuBarController(viewModel: viewModel)
+        }
+        if !didTriggerInitialCapture {
+            didTriggerInitialCapture = true
+            if viewModel.instantCaptureOnLaunch && !viewModel.hasSnip {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
+                    viewModel.startNewSnip()
+                }
+            }
+        }
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
     }
 
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        viewModel?.handleDockReopen()
+        return false
+    }
+
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-        true
+        false
     }
 }
