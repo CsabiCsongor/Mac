@@ -6,98 +6,95 @@ struct ToolbarView: View {
     @ViewState private var showStylePopover = false
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 10) {
             // Reserve space for the native macOS traffic lights on the leading edge.
             Color.clear
                 .frame(width: 68, height: 1)
 
             // 1. Primary "+ New" Snip Button + Mode + Delay Pill
-            HStack(spacing: 6) {
-                Button {
-                    viewModel.startNewSnip()
-                } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: "plus")
-                            .font(.system(size: 12, weight: .bold))
-                        Text("New")
-                            .font(.system(size: 13, weight: .semibold))
-                            .lineLimit(1)
-                    }
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 6)
-                    .background(
-                        Capsule().fill(Color.accentColor)
-                    )
-                    .fixedSize()
-                }
-                .buttonStyle(.plain)
-                .disabled(viewModel.isCapturing)
-                .help("New Snip (⌘N)")
-
-                // Capture Mode Menu
-                Menu {
-                    ForEach(CaptureMode.allCases) { mode in
-                        Button {
-                            viewModel.captureMode = mode
-                        } label: {
-                            Label(mode.rawValue, systemImage: mode.systemImage)
+            liquidGlassGroup(spacing: 8) {
+                HStack(spacing: 6) {
+                    Button {
+                        viewModel.startNewSnip()
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "plus")
+                                .font(.system(size: 12, weight: .bold))
+                            Text("New")
+                                .font(.system(size: 13, weight: .semibold))
                         }
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 13)
+                        .padding(.vertical, 6)
+                        .background(
+                            Capsule().fill(Color.accentColor)
+                        )
                     }
-                } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: viewModel.captureMode.systemImage)
-                            .font(.system(size: 13, weight: .medium))
-                        Text(viewModel.captureMode.shortLabel)
-                            .font(.system(size: 12, weight: .medium))
-                            .lineLimit(1)
-                        Image(systemName: "chevron.down")
-                            .font(.system(size: 9, weight: .semibold))
-                            .foregroundStyle(.secondary)
-                    }
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 5)
-                }
-                .menuStyle(.borderlessButton)
-                .fixedSize()
-                .help("Snipping Mode")
+                    .buttonStyle(.plain)
+                    .disabled(viewModel.isCapturing)
+                    .help("New Snip (⌘N)")
 
-                Divider()
-                    .frame(height: 16)
-
-                // Delay Timer Menu
-                Menu {
-                    ForEach(CaptureDelay.allCases) { delay in
-                        Button {
-                            viewModel.captureDelay = delay
-                        } label: {
-                            if viewModel.captureDelay == delay {
-                                Label(delay.label, systemImage: "checkmark")
-                            } else {
-                                Text(delay.label)
+                    // Capture Mode Menu
+                    Menu {
+                        ForEach(CaptureMode.allCases) { mode in
+                            Button {
+                                viewModel.captureMode = mode
+                            } label: {
+                                Label(mode.rawValue, systemImage: mode.systemImage)
                             }
                         }
+                    } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: viewModel.captureMode.systemImage)
+                                .font(.system(size: 13, weight: .medium))
+                            Text(viewModel.captureMode.shortLabel)
+                                .font(.system(size: 12, weight: .medium))
+                            Image(systemName: "chevron.down")
+                                .font(.system(size: 9, weight: .semibold))
+                                .foregroundStyle(.secondary)
+                        }
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 5)
                     }
-                } label: {
-                    HStack(spacing: 4) {
-                        Image(systemName: "timer")
-                            .font(.system(size: 13, weight: .medium))
-                        Text(viewModel.captureDelay.shortLabel)
-                            .font(.system(size: 12, weight: .medium))
-                            .monospacedDigit()
-                            .lineLimit(1)
+                    .menuStyle(.borderlessButton)
+                    .fixedSize()
+                    .help("Snipping Mode")
+
+                    Divider()
+                        .frame(height: 16)
+
+                    // Delay Timer Menu
+                    Menu {
+                        ForEach(CaptureDelay.allCases) { delay in
+                            Button {
+                                viewModel.captureDelay = delay
+                            } label: {
+                                if viewModel.captureDelay == delay {
+                                    Label(delay.label, systemImage: "checkmark")
+                                } else {
+                                    Text(delay.label)
+                                }
+                            }
+                        }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "timer")
+                                .font(.system(size: 13, weight: .medium))
+                            Text(viewModel.captureDelay.shortLabel)
+                                .font(.system(size: 12, weight: .medium))
+                                .monospacedDigit()
+                        }
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 5)
                     }
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 5)
+                    .menuStyle(.borderlessButton)
+                    .fixedSize()
+                    .help("Capture Delay")
                 }
-                .menuStyle(.borderlessButton)
-                .fixedSize()
-                .help("Capture Delay")
+                .padding(.horizontal, 6)
+                .padding(.vertical, 4)
+                .liquidGlass(in: Capsule(), interactive: true)
             }
-            .padding(.horizontal, 6)
-            .padding(.vertical, 4)
-            .liquidGlass(in: Capsule(), interactive: true)
-            .fixedSize()
 
             Spacer(minLength: 4)
 
@@ -174,17 +171,16 @@ struct ToolbarView: View {
                         viewModel.clearAnnotations()
                     }
                 }
-                .padding(.horizontal, 6)
+                .padding(.horizontal, 8)
                 .padding(.vertical, 4)
                 .liquidGlass(in: Capsule(), interactive: true)
-                .fixedSize()
                 .transition(.opacity.combined(with: .scale(scale: 0.96)))
             }
 
             Spacer(minLength: 4)
 
             // 3. Right Action Pill: Copy, Save (explicit manual save!), Discard
-            HStack(spacing: 5) {
+            HStack(spacing: 6) {
                 Button {
                     viewModel.copyToClipboard()
                 } label: {
@@ -193,11 +189,9 @@ struct ToolbarView: View {
                             .font(.system(size: 12, weight: .medium))
                         Text("Copy")
                             .font(.system(size: 12, weight: .medium))
-                            .lineLimit(1)
                     }
-                    .padding(.horizontal, 9)
+                    .padding(.horizontal, 10)
                     .padding(.vertical, 5)
-                    .fixedSize()
                 }
                 .buttonStyle(.plain)
                 .disabled(!viewModel.hasSnip)
@@ -216,10 +210,9 @@ struct ToolbarView: View {
                             .font(.system(size: 12, weight: .semibold))
                         Text(viewModel.savedFileURL != nil && !viewModel.hasUnsavedChanges ? "Saved" : "Save")
                             .font(.system(size: 12, weight: .semibold))
-                            .lineLimit(1)
                     }
                     .foregroundStyle(viewModel.hasSnip ? .white : .secondary)
-                    .padding(.horizontal, 11)
+                    .padding(.horizontal, 12)
                     .padding(.vertical, 5)
                     .background {
                         Capsule()
@@ -228,7 +221,6 @@ struct ToolbarView: View {
                                 (viewModel.hasUnsavedChanges ? Color.accentColor : Color.green.opacity(0.85))
                             )
                     }
-                    .fixedSize()
                 }
                 .buttonStyle(.plain)
                 .disabled(!viewModel.hasSnip)
@@ -242,10 +234,9 @@ struct ToolbarView: View {
                     viewModel.discardSnip()
                 }
             }
-            .padding(.horizontal, 6)
+            .padding(.horizontal, 8)
             .padding(.vertical, 4)
             .liquidGlass(in: Capsule(), interactive: true)
-            .fixedSize()
         }
         .padding(.horizontal, 12)
         .padding(.top, 8)

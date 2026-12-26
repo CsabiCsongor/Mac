@@ -8,15 +8,8 @@ struct MainWindowView: View {
             WindowVibrancyBackground(material: .underWindowBackground)
                 .ignoresSafeArea()
 
-            WindowChromeConfigurator(
-                onWindowReady: { window in
-                    viewModel.mainWindow = window
-                },
-                onWindowClose: {
-                    viewModel.handleWindowClosedWithoutSaving()
-                }
-            )
-            .frame(width: 0, height: 0)
+            WindowChromeConfigurator()
+                .frame(width: 0, height: 0)
 
             VStack(spacing: 4) {
                 ToolbarView(viewModel: viewModel)
@@ -24,7 +17,7 @@ struct MainWindowView: View {
                 StatusBarView(viewModel: viewModel)
             }
         }
-        .frame(minWidth: 960, minHeight: 560)
+        .frame(minWidth: 820, minHeight: 540)
         .alert("Snipping Tool", isPresented: Binding(
             get: { viewModel.errorMessage != nil },
             set: { if !$0 { viewModel.errorMessage = nil } }

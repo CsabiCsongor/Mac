@@ -14,6 +14,7 @@ let package = Package(
             name: "SnippingToolApp",
             path: "Sources/SnippingToolApp",
             linkerSettings: [
+                .linkedFramework("ScreenCaptureKit"),
                 .linkedFramework("UniformTypeIdentifiers")
             ]
         )

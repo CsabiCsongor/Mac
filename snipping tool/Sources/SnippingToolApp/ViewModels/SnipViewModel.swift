@@ -14,9 +14,6 @@ final class SnipViewModel {
     var autoCopyToClipboard: Bool = true
     var exportFormat: ExportFormat = .png
 
-    /// Primary editor window reference so Menu Bar & Dock clicks can hide/restore cleanly without terminating.
-    weak var mainWindow: NSWindow?
-
     // MARK: - Active In-Memory Snip State
     var capturedImage: CGImage?
     var annotations: [SnipAnnotation] = []
@@ -46,8 +43,10 @@ final class SnipViewModel {
     var countdownRemaining: Int?
     var toastMessage: String?
     var errorMessage: String?
+    var showPermissionPrompt: Bool = false
 
     private let captureService = ScreenCaptureService()
+    private let overlayController = CaptureOverlayController()
     private var toastTask: Task<Void, Never>?
     private var captureTask: Task<Void, Never>?
 
@@ -91,8 +90,9 @@ final class SnipViewModel {
 
     private func runCapturePipeline() async {
         isCapturing = true
+        showPermissionPrompt = false
 
-        // Optional Windows-style countdown delay before hiding the window & capturing.
+        // Optional Windows-style countdown delay before hiding the window & freezing the screen.
         if captureDelay.rawValue > 0 {
             for seconds in stride(from: captureDelay.rawValue, through: 1, by: -1) {
                 if Task.isCancelled {
@@ -112,41 +112,68 @@ final class SnipViewModel {
         }
 
         // Hide the Snipping Tool window so it never blocks the capture target.
-        let windowToRestore = mainWindow ?? NSApp.windows.first(where: { !($0 is NSPanel) })
-        windowToRestore?.orderOut(nil)
-        try? await Task.sleep(for: .milliseconds(160))
+        let mainWindow = NSApp.windows.first(where: { $0.isVisible && !($0 is NSPanel) })
+        mainWindow?.orderOut(nil)
+        try? await Task.sleep(for: .milliseconds(170))
 
-        let image = await captureService.captureInMemory(mode: captureMode)
-        if let image {
-            applyCapturedImage(image)
+        do {
+            let (frames, windows) = try await captureService.captureAllDisplaysInMemory()
+
+            if captureMode == .fullScreen && frames.count == 1 {
+                // Single display full-screen capture completes immediately.
+                applyCapturedImage(frames[0].cgImage)
+                restoreWindow(mainWindow)
+                isCapturing = false
+                return
+            }
+
+            overlayController.present(
+                frames: frames,
+                windows: windows,
+                initialMode: captureMode
+            ) { [weak self] resultImage in
+                guard let self else { return }
+                if let resultImage {
+                    self.applyCapturedImage(resultImage)
+                }
+                self.restoreWindow(mainWindow)
+                self.isCapturing = false
+            }
+        } catch ScreenCaptureError.permissionDenied {
+            restoreWindow(mainWindow)
+            isCapturing = false
+            captureService.requestScreenRecordingPermission()
+            showPermissionPrompt = true
+        } catch {
+            restoreWindow(mainWindow)
+            isCapturing = false
+            errorMessage = error.localizedDescription
         }
-        restoreWindow(windowToRestore)
-        isCapturing = false
     }
 
-    func showMainWindow() {
-        let window = mainWindow ?? NSApp.windows.first(where: { !($0 is NSPanel) })
-        restoreWindow(window)
-    }
+    /// Fallback capture using macOS's built-in interactive `screencapture -c` directly to memory (never saves to disk).
+    func startSystemFallbackCapture() {
+        showPermissionPrompt = false
+        guard !isCapturing else { return }
+        isCapturing = true
 
-    /// Called when the user closes the window: discards any unsaved in-memory snip and hides the window so the Menu Bar icon stays ready.
-    func handleWindowClosedWithoutSaving() {
-        if hasUnsavedChanges {
-            capturedImage = nil
-            annotations = []
-            activeAnnotation = nil
-            undoStack = []
-            redoStack = []
-            savedFileURL = nil
-            hasUnsavedChanges = false
-            isCropping = false
-            activeTool = .none
+        Task { [weak self] in
+            guard let self else { return }
+            let mainWindow = NSApp.windows.first(where: { $0.isVisible && !($0 is NSPanel) })
+            mainWindow?.orderOut(nil)
+            try? await Task.sleep(for: .milliseconds(150))
+
+            let image = await self.captureService.captureViaSystemInteractiveFallback(mode: self.captureMode)
+            if let image {
+                self.applyCapturedImage(image)
+            }
+            self.restoreWindow(mainWindow)
+            self.isCapturing = false
         }
     }
 
-    /// Called when the user clicks the Dock icon while the app is running.
-    func handleDockReopen() {
-        showMainWindow()
+    func openScreenRecordingSettings() {
+        captureService.openScreenRecordingSettings()
     }
 
     private func restoreWindow(_ window: NSWindow?) {

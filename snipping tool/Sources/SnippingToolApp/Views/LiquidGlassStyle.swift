@@ -94,15 +94,7 @@ struct WindowVibrancyBackground: NSViewRepresentable {
 }
 
 /// Transparent window chrome configurator for edge-to-edge Liquid Glass presentation.
-/// Also intercepts window close so the app stays alive in the Menu Bar for instant 1-click capture.
 struct WindowChromeConfigurator: NSViewRepresentable {
-    var onWindowReady: ((NSWindow) -> Void)?
-    var onWindowClose: (() -> Void)?
-
-    func makeCoordinator() -> Coordinator {
-        Coordinator(onWindowClose: onWindowClose)
-    }
-
     func makeNSView(context: Context) -> NSView {
         let view = NSView()
         DispatchQueue.main.async {
@@ -113,29 +105,11 @@ struct WindowChromeConfigurator: NSViewRepresentable {
             window.backgroundColor = .clear
             window.isOpaque = false
             window.toolbarStyle = .unifiedCompact
-            window.delegate = context.coordinator
-            onWindowReady?(window)
         }
         return view
     }
 
-    func updateNSView(_ nsView: NSView, context: Context) {
-        context.coordinator.onWindowClose = onWindowClose
-    }
-
-    final class Coordinator: NSObject, NSWindowDelegate {
-        var onWindowClose: (() -> Void)?
-
-        init(onWindowClose: (() -> Void)?) {
-            self.onWindowClose = onWindowClose
-        }
-
-        func windowShouldClose(_ sender: NSWindow) -> Bool {
-            onWindowClose?()
-            sender.orderOut(nil)
-            return false
-        }
-    }
+    func updateNSView(_ nsView: NSView, context: Context) {}
 }
 
 struct GlassIconButton: View {

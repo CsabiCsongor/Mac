@@ -9,12 +9,9 @@ struct SnippingToolApp: App {
     var body: some Scene {
         WindowGroup {
             MainWindowView(viewModel: viewModel)
-                .onAppear {
-                    appDelegate.attach(viewModel: viewModel)
-                }
         }
         .windowStyle(.hiddenTitleBar)
-        .defaultSize(width: 1040, height: 680)
+        .defaultSize(width: 980, height: 660)
         .commands {
             CommandGroup(replacing: .newItem) {
                 Button("New Snip") {
@@ -98,29 +95,13 @@ struct SnippingToolApp: App {
     }
 }
 
-@MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    private var menuBarController: MenuBarController?
-    private weak var viewModel: SnipViewModel?
-
-    func attach(viewModel: SnipViewModel) {
-        self.viewModel = viewModel
-        if menuBarController == nil {
-            menuBarController = MenuBarController(viewModel: viewModel)
-        }
-    }
-
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
     }
 
-    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        viewModel?.handleDockReopen()
-        return false
-    }
-
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-        false
+        true
     }
 }
