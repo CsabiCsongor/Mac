@@ -326,6 +326,25 @@ private struct RuleCardRow: View {
                         .foregroundStyle(.secondary)
                 }
             }
+
+        case .block:
+            HStack(spacing: 4) {
+                Image(systemName: "hand.raised.slash.fill")
+                    .font(.system(size: 10.5, weight: .semibold))
+                Text("Disabled")
+                    .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+            }
+            .foregroundStyle(.red)
+            .padding(.horizontal, 9)
+            .padding(.vertical, 4)
+            .background {
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .fill(Color.red.opacity(0.14))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 7, style: .continuous)
+                            .strokeBorder(Color.red.opacity(0.32), lineWidth: 0.75)
+                    }
+            }
         }
     }
 }

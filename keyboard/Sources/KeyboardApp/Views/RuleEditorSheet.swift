@@ -62,6 +62,8 @@ struct RuleEditorSheet: View {
                             keySwapSection
                         case .shortcut:
                             shortcutSection
+                        case .block:
+                            blockSection
                         }
 
                         matchModeSection
@@ -328,6 +330,65 @@ struct RuleEditorSheet: View {
         }
     }
 
+    // MARK: - Mode 4: Block / Disable Existing Action
+
+    private var blockSection: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            KeyRecorderView(
+                title: "KEY OR SHORTCUT TO DISABLE",
+                allowModifiers: true,
+                layout: viewModel.layoutSnapshot,
+                keyStroke: $triggerStroke,
+                onRecordingStateChanged: { viewModel.isRecordingKey = $0 }
+            )
+
+            HStack(spacing: 10) {
+                Image(systemName: "hand.raised.slash.fill")
+                    .font(.system(size: 16))
+                    .foregroundStyle(.red)
+                Text("Pressing this key or combination will be completely ignored system-wide, disabling any built-in macOS or app action.")
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(12)
+            .liquidGlass(in: RoundedRectangle(cornerRadius: 12, style: .continuous), tint: .red)
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text("QUICK BLOCK COMMON MACOS ACTIONS")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.secondary)
+
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 6)], spacing: 6) {
+                    quickBlockButton("⌥ + Q (macOS @)", KeyCatalog.q, "q", ModifierSpec(option: .any))
+                    quickBlockButton("AltGr + V", KeyCatalog.v, "v", ModifierSpec(option: .right))
+                    quickBlockButton("⌘ + Q (Quit App)", KeyCatalog.q, "q", ModifierSpec(command: .any))
+                    quickBlockButton("⌘ + H (Hide App)", KeyCatalog.h, "h", ModifierSpec(command: .any))
+                    quickBlockButton("⌘ + M (Minimize)", KeyCatalog.m, "m", ModifierSpec(command: .any))
+                    quickBlockButton("⌃ + V", KeyCatalog.v, "v", ModifierSpec(control: .any))
+                }
+            }
+        }
+    }
+
+    private func quickBlockButton(_ title: String, _ keyCode: UInt16, _ char: String, _ mods: ModifierSpec) -> some View {
+        Button {
+            triggerStroke = KeyStroke(keyCode: keyCode, character: char, modifiers: mods, matchMode: .layoutCharacter)
+        } label: {
+            Text(title)
+                .font(.system(size: 11, weight: .medium))
+                .lineLimit(1)
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 6)
+                .background {
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(Color.red.opacity(0.08))
+                }
+        }
+        .buttonStyle(.plain)
+    }
+
     // MARK: - Match Mode & Name
 
     private var matchModeSection: some View {
@@ -392,7 +453,7 @@ struct RuleEditorSheet: View {
             return !outputText.isEmpty
         case .keySwap:
             return triggerStroke.keyCode != swapTargetStroke.keyCode
-        case .shortcut:
+        case .shortcut, .block:
             return true
         }
     }
@@ -409,6 +470,8 @@ struct RuleEditorSheet: View {
         case .shortcut:
             let targetText = viewModel.layoutSnapshot.describeKeyStroke(shortcutTargetStroke)
             return "\(triggerText) → \(targetText)"
+        case .block:
+            return "Disable \(triggerText)"
         }
     }
 
@@ -438,6 +501,8 @@ struct RuleEditorSheet: View {
                     matchMode: rule.trigger.matchMode
                 )
                 passThroughShift = passShift
+            case .block:
+                break
             }
         } else {
             category = initialCategory
@@ -456,6 +521,8 @@ struct RuleEditorSheet: View {
                 case .shortcut:
                     triggerStroke = KeyStroke(keyCode: kc, character: ch, modifiers: ModifierSpec(control: .any), matchMode: .layoutCharacter)
                     shortcutTargetStroke = KeyStroke(keyCode: kc, character: ch, modifiers: ModifierSpec(command: .any), matchMode: .layoutCharacter)
+                case .block:
+                    triggerStroke = KeyStroke(keyCode: kc, character: ch, modifiers: ModifierSpec(option: .any), matchMode: .layoutCharacter)
                 }
             } else {
                 switch initialCategory {
@@ -469,6 +536,8 @@ struct RuleEditorSheet: View {
                 case .shortcut:
                     triggerStroke = KeyStroke(keyCode: KeyCatalog.c, character: "c", modifiers: ModifierSpec(control: .any), matchMode: .layoutCharacter)
                     shortcutTargetStroke = KeyStroke(keyCode: KeyCatalog.c, character: "c", modifiers: ModifierSpec(command: .any), matchMode: .layoutCharacter)
+                case .block:
+                    triggerStroke = KeyStroke(keyCode: KeyCatalog.q, character: "q", modifiers: ModifierSpec(option: .any), matchMode: .layoutCharacter)
                 }
             }
         }
@@ -499,6 +568,8 @@ struct RuleEditorSheet: View {
                 targetModifiers: shortcutTargetStroke.modifiers,
                 passThroughShift: passThroughShift
             )
+        case .block:
+            action = .block
         }
 
         let rule = KeyMappingRule(

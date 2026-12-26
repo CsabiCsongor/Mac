@@ -178,6 +178,8 @@ final class KeyboardViewModel {
             )
             let base = layoutSnapshot.describeKeyStroke(stroke)
             return passThroughShift ? "\(base) (+⇧)" : base
+        case .block:
+            return "Blocked"
         }
     }
 

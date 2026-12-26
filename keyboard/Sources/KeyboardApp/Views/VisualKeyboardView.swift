@@ -148,6 +148,9 @@ struct VisualKeyboardView: View {
                                 quickActionButton("Ctrl Shortcut", icon: "command", color: .orange) {
                                     viewModel.openNewRuleSheet(category: .shortcut, keyCode: keyCode)
                                 }
+                                quickActionButton("Block", icon: "hand.raised.slash", color: .red) {
+                                    viewModel.openNewRuleSheet(category: .block, keyCode: keyCode)
+                                }
                             }
                         }
                     }

@@ -298,6 +298,7 @@ enum RuleCategory: String, Codable, Hashable, Sendable, CaseIterable, Identifiab
     case character
     case keySwap
     case shortcut
+    case block
 
     var id: String { rawValue }
 
@@ -306,6 +307,7 @@ enum RuleCategory: String, Codable, Hashable, Sendable, CaseIterable, Identifiab
         case .character: return "Characters & Symbols"
         case .keySwap: return "Key Swaps & Remaps"
         case .shortcut: return "Action Shortcuts"
+        case .block: return "Blocked Actions"
         }
     }
 
@@ -314,6 +316,7 @@ enum RuleCategory: String, Codable, Hashable, Sendable, CaseIterable, Identifiab
         case .character: return "Character"
         case .keySwap: return "Key Swap"
         case .shortcut: return "Shortcut"
+        case .block: return "Block"
         }
     }
 
@@ -322,6 +325,7 @@ enum RuleCategory: String, Codable, Hashable, Sendable, CaseIterable, Identifiab
         case .character: return "at"
         case .keySwap: return "arrow.left.arrow.right"
         case .shortcut: return "command"
+        case .block: return "hand.raised.slash"
         }
     }
 }
@@ -333,12 +337,15 @@ enum RuleAction: Codable, Hashable, Sendable {
     case remapKey(targetKeyCode: UInt16, targetCharacter: String?, bidirectional: Bool)
     /// Remaps a key combination to a target action shortcut (e.g. Ctrl+C -> Cmd+C).
     case sendShortcut(targetKeyCode: UInt16, targetCharacter: String?, targetModifiers: ModifierSpec, passThroughShift: Bool)
+    /// Completely blocks/disables an existing key or macOS action shortcut.
+    case block
 
     var category: RuleCategory {
         switch self {
         case .typeText: return .character
         case .remapKey: return .keySwap
         case .sendShortcut: return .shortcut
+        case .block: return .block
         }
     }
 }

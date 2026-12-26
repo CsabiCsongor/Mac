@@ -335,6 +335,21 @@ final class KeyboardRemapEngine: @unchecked Sendable {
                 }
                 return nil
 
+            case .block:
+                activeRemaps[rawKeyCode] = .suppressOnly
+                if snapshot.observeLiveKeys {
+                    let inputDesc = describeInput(keyCode: rawKeyCode, mods: currentMods, layout: snapshot.layout)
+                    let item = RemapEventLogItem(
+                        timestamp: Date(),
+                        inputDescription: inputDesc,
+                        outputDescription: "Blocked",
+                        ruleName: rule.name,
+                        wasRemapped: true
+                    )
+                    onFeedback?(LiveKeyFeedback(keyCode: rawKeyCode, isKeyDown: true, logItem: item))
+                }
+                return nil
+
             case .remapKey:
                 break
             }
@@ -427,7 +442,7 @@ final class KeyboardRemapEngine: @unchecked Sendable {
         for rule in rules where rule.isEnabled {
             let allowExtraShift: Bool
             switch rule.action {
-            case .typeText:
+            case .typeText, .block:
                 allowExtraShift = false
             case let .sendShortcut(_, _, _, passThroughShift):
                 if skipShortcuts { continue }

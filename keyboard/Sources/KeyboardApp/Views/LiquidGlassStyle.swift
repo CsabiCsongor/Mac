@@ -206,6 +206,7 @@ extension RuleCategory {
         case .character: return .blue
         case .keySwap: return .purple
         case .shortcut: return .orange
+        case .block: return .red
         }
     }
 }
