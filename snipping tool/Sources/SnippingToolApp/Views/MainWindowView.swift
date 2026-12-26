@@ -24,7 +24,7 @@ struct MainWindowView: View {
                 StatusBarView(viewModel: viewModel)
             }
         }
-        .frame(minWidth: 820, minHeight: 540)
+        .frame(minWidth: 960, minHeight: 560)
         .alert("Snipping Tool", isPresented: Binding(
             get: { viewModel.errorMessage != nil },
             set: { if !$0 { viewModel.errorMessage = nil } }

@@ -14,7 +14,7 @@ struct SnippingToolApp: App {
                 }
         }
         .windowStyle(.hiddenTitleBar)
-        .defaultSize(width: 980, height: 660)
+        .defaultSize(width: 1040, height: 680)
         .commands {
             CommandGroup(replacing: .newItem) {
                 Button("New Snip") {
