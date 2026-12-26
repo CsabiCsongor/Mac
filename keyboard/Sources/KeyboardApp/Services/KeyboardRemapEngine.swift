@@ -266,13 +266,43 @@ final class KeyboardRemapEngine: @unchecked Sendable {
         }
 
         // --- STAGE 2: Character / Symbol & Action Shortcut Combos ---
-        let stage2Match = findBestComboRule(
-            rules: snapshot.rules,
-            keyCode: effectiveKeyCode,
-            mods: currentMods,
-            layout: snapshot.layout,
-            skipShortcuts: skipShortcuts
-        )
+        // Check both the swapped logical key AND the raw physical key so Action shortcuts
+        // and AltGr symbols can be layered on top of swapped keys seamlessly.
+        let stage2Match: KeyMappingRule?
+        if effectiveKeyCode == rawKeyCode {
+            stage2Match = findBestComboRule(
+                rules: snapshot.rules,
+                keyCode: effectiveKeyCode,
+                mods: currentMods,
+                layout: snapshot.layout,
+                skipShortcuts: skipShortcuts
+            )
+        } else {
+            let swappedMatch = findBestComboRule(
+                rules: snapshot.rules,
+                keyCode: effectiveKeyCode,
+                mods: currentMods,
+                layout: snapshot.layout,
+                skipShortcuts: skipShortcuts
+            )
+            let rawMatch = findBestComboRule(
+                rules: snapshot.rules,
+                keyCode: rawKeyCode,
+                mods: currentMods,
+                layout: snapshot.layout,
+                skipShortcuts: skipShortcuts
+            )
+            if let rawMatch, let swappedMatch {
+                // If a rule is explicitly bound to the physical key, prefer it; otherwise prefer the swapped layout character match.
+                if rawMatch.trigger.matchMode == .physicalKey && swappedMatch.trigger.matchMode != .physicalKey {
+                    stage2Match = rawMatch
+                } else {
+                    stage2Match = swappedMatch
+                }
+            } else {
+                stage2Match = swappedMatch ?? rawMatch
+            }
+        }
 
         if let rule = stage2Match {
             switch rule.action {

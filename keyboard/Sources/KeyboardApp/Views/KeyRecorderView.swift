@@ -7,7 +7,7 @@ struct KeyRecorderView: View {
     let title: String
     let allowModifiers: Bool
     let layout: KeyboardLayoutSnapshot
-    @Binding var keyStroke: KeyStroke
+    @Binding var keyStroke: KeyStroke?
     var onRecordingStateChanged: (Bool) -> Void
 
     @ViewState private var isListening = false
@@ -32,99 +32,118 @@ struct KeyRecorderView: View {
                 }
             }
 
-            Button {
-                if isListening {
-                    stopListening()
-                } else {
-                    startListening()
-                }
-            } label: {
-                HStack(spacing: 10) {
-                    Image(systemName: isListening ? "record.circle.fill" : "keyboard")
-                        .font(.system(size: 15, weight: .medium))
-                        .foregroundStyle(isListening ? Color.red : Color.accentColor)
-                        .symbolEffect(.pulse, isActive: isListening)
-
+            HStack(spacing: 8) {
+                Button {
                     if isListening {
-                        Text("Listening for key press…")
-                            .font(.system(size: 13, weight: .medium))
-                            .foregroundStyle(.primary)
+                        stopListening()
                     } else {
-                        KeycapComboView(
-                            tokens: allowModifiers
-                                ? layout.keyCapTokens(for: keyStroke)
-                                : [displaySingleKey()],
-                            accent: .accentColor
-                        )
+                        startListening()
                     }
+                } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: isListening ? "record.circle.fill" : "keyboard")
+                            .font(.system(size: 15, weight: .medium))
+                            .foregroundStyle(isListening ? Color.red : Color.accentColor)
+                            .symbolEffect(.pulse, isActive: isListening)
 
-                    Spacer()
+                        if isListening {
+                            Text("Listening for key press…")
+                                .font(.system(size: 13, weight: .medium))
+                                .foregroundStyle(.primary)
+                        } else if let stroke = keyStroke {
+                            KeycapComboView(
+                                tokens: allowModifiers
+                                    ? layout.keyCapTokens(for: stroke)
+                                    : [displaySingleKey(for: stroke)],
+                                accent: .accentColor
+                            )
+                        } else {
+                            Text("Click Record and press a key\(allowModifiers ? " or combo" : "")…")
+                                .font(.system(size: 12.5, weight: .medium))
+                                .foregroundStyle(.secondary)
+                        }
 
-                    Text(isListening ? "Cancel" : "Record")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(isListening ? .red : .secondary)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                        .background(Capsule().fill(Color.primary.opacity(0.07)))
+                        Spacer()
+
+                        Text(isListening ? "Cancel" : "Record")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(isListening ? .red : .secondary)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(Capsule().fill(Color.primary.opacity(0.07)))
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 10)
+                    .frame(maxWidth: .infinity)
+                    .liquidGlass(
+                        in: RoundedRectangle(cornerRadius: 12, style: .continuous),
+                        interactive: true,
+                        tint: isListening ? .accentColor : nil
+                    )
                 }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 10)
-                .frame(maxWidth: .infinity)
-                .liquidGlass(
-                    in: RoundedRectangle(cornerRadius: 12, style: .continuous),
-                    interactive: true,
-                    tint: isListening ? .accentColor : nil
-                )
-            }
-            .buttonStyle(.plain)
+                .buttonStyle(.plain)
 
-            // Quick modifier refinement chips when in combo mode
-            if allowModifiers {
+                if keyStroke != nil && !isListening {
+                    GlassIconButton(systemName: "xmark", helpText: "Clear") {
+                        keyStroke = nil
+                    }
+                }
+            }
+
+            // Quick modifier refinement chips when in combo mode and a key is recorded
+            if allowModifiers, let stroke = keyStroke {
                 HStack(spacing: 6) {
                     modifierToggleChip(
                         label: "⌃ Ctrl",
-                        isOn: keyStroke.modifiers.control != nil
+                        isOn: stroke.modifiers.control != nil
                     ) {
-                        keyStroke.modifiers.control = keyStroke.modifiers.control == nil ? .any : nil
+                        var updated = stroke
+                        updated.modifiers.control = updated.modifiers.control == nil ? .any : nil
+                        keyStroke = updated
                     }
 
                     modifierToggleChip(
-                        label: keyStroke.modifiers.option == .right ? "AltGr (R⌥)" : (keyStroke.modifiers.option == .left ? "Left ⌥" : "⌥ Option"),
-                        isOn: keyStroke.modifiers.option != nil,
-                        highlight: keyStroke.modifiers.option == .right ? .blue : .accentColor
+                        label: stroke.modifiers.option == .right ? "AltGr (R⌥)" : (stroke.modifiers.option == .left ? "Left ⌥" : "⌥ Option"),
+                        isOn: stroke.modifiers.option != nil,
+                        highlight: stroke.modifiers.option == .right ? .blue : .accentColor
                     ) {
-                        // Cycle: off -> Right Option (AltGr) -> Any Option -> Left Option -> off
-                        switch keyStroke.modifiers.option {
-                        case nil: keyStroke.modifiers.option = .right
-                        case .right: keyStroke.modifiers.option = .any
-                        case .any: keyStroke.modifiers.option = .left
-                        case .left: keyStroke.modifiers.option = nil
+                        var updated = stroke
+                        switch updated.modifiers.option {
+                        case nil: updated.modifiers.option = .right
+                        case .right: updated.modifiers.option = .any
+                        case .any: updated.modifiers.option = .left
+                        case .left: updated.modifiers.option = nil
                         }
+                        keyStroke = updated
                     }
 
                     modifierToggleChip(
                         label: "⇧ Shift",
-                        isOn: keyStroke.modifiers.shift != nil
+                        isOn: stroke.modifiers.shift != nil
                     ) {
-                        keyStroke.modifiers.shift = keyStroke.modifiers.shift == nil ? .any : nil
+                        var updated = stroke
+                        updated.modifiers.shift = updated.modifiers.shift == nil ? .any : nil
+                        keyStroke = updated
                     }
 
                     modifierToggleChip(
-                        label: keyStroke.modifiers.command == .right ? "Right ⌘" : (keyStroke.modifiers.command == .left ? "Left ⌘" : "⌘ Cmd"),
-                        isOn: keyStroke.modifiers.command != nil,
-                        highlight: keyStroke.modifiers.command == .right ? .purple : .accentColor
+                        label: stroke.modifiers.command == .right ? "Right ⌘" : (stroke.modifiers.command == .left ? "Left ⌘" : "⌘ Cmd"),
+                        isOn: stroke.modifiers.command != nil,
+                        highlight: stroke.modifiers.command == .right ? .purple : .accentColor
                     ) {
-                        switch keyStroke.modifiers.command {
-                        case nil: keyStroke.modifiers.command = .right
-                        case .right: keyStroke.modifiers.command = .any
-                        case .any: keyStroke.modifiers.command = .left
-                        case .left: keyStroke.modifiers.command = nil
+                        var updated = stroke
+                        switch updated.modifiers.command {
+                        case nil: updated.modifiers.command = .right
+                        case .right: updated.modifiers.command = .any
+                        case .any: updated.modifiers.command = .left
+                        case .left: updated.modifiers.command = nil
                         }
+                        keyStroke = updated
                     }
 
                     Spacer()
 
-                    Text("KeyCode \(keyStroke.keyCode)")
+                    Text("KeyCode \(stroke.keyCode)")
                         .font(.system(size: 10, weight: .medium, design: .monospaced))
                         .foregroundStyle(.tertiary)
                 }
@@ -135,11 +154,11 @@ struct KeyRecorderView: View {
         }
     }
 
-    private func displaySingleKey() -> String {
-        if keyStroke.matchMode == .layoutCharacter, let ch = keyStroke.character, !ch.isEmpty {
+    private func displaySingleKey(for stroke: KeyStroke) -> String {
+        if stroke.matchMode == .layoutCharacter, let ch = stroke.character, !ch.isEmpty {
             return ch.uppercased()
         }
-        return layout.displayLabel(for: keyStroke.keyCode)
+        return layout.displayLabel(for: stroke.keyCode)
     }
 
     private func modifierToggleChip(
@@ -195,14 +214,21 @@ struct KeyRecorderView: View {
                 }
 
                 let char = layout.lowercaseCharacter(for: kc)
+                let currentMatchMode = keyStroke?.matchMode ?? (allowModifiers ? .physicalKey : .physicalKey)
                 if allowModifiers {
-                    keyStroke.keyCode = kc
-                    keyStroke.character = char
-                    keyStroke.modifiers = held.toRecordedSpec(preferExactAltGr: true)
+                    keyStroke = KeyStroke(
+                        keyCode: kc,
+                        character: char,
+                        modifiers: held.toRecordedSpec(preferExactAltGr: true),
+                        matchMode: currentMatchMode
+                    )
                 } else {
-                    keyStroke.keyCode = kc
-                    keyStroke.character = char
-                    keyStroke.modifiers = .none
+                    keyStroke = KeyStroke(
+                        keyCode: kc,
+                        character: char,
+                        modifiers: .none,
+                        matchMode: .physicalKey
+                    )
                 }
 
                 stopListening()
