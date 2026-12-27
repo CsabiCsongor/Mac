@@ -28,6 +28,7 @@ final class KeyboardViewModel {
     // Persistent configuration state
     var engineEnabled: Bool = true {
         didSet {
+            guard !isInitializing else { return }
             syncAndSave()
             updateEngineRunningState()
         }
@@ -62,16 +63,18 @@ final class KeyboardViewModel {
     private let store = ConfigStore()
     private let layoutService = KeyboardLayoutService()
     private let engine = KeyboardRemapEngine()
+    private var isInitializing = true
     private var permissionTimer: Timer?
     private var workspaceObserver: NSObjectProtocol?
     private var toastDismissTask: Task<Void, Never>?
 
     init() {
         let config = store.load()
-        self.engineEnabled = config.engineEnabled
         self.rules = config.rules
         self.excludedApps = config.excludedApps
+        self.engineEnabled = config.engineEnabled
         self.layoutSnapshot = layoutService.snapshot
+        self.isInitializing = false
 
         layoutService.onLayoutChanged = { [weak self] newLayout in
             guard let self else { return }
